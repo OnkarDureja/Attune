@@ -1,12 +1,5 @@
 //
 //  PracticeViewModel.swift
-//  Attune_3
-//
-//  Created by Onkar Dureja on 16/07/26.
-//
-
-//
-//  PracticeViewModel.swift
 //  Attune
 //
 //  Owns all state and business logic for the Practice Empathy flow.
@@ -15,6 +8,7 @@
 //
 
 import SwiftUI
+import SwiftData
 import Combine
 
 @MainActor
@@ -44,6 +38,9 @@ final class PracticeViewModel: ObservableObject {
     @Published var patternCounts: [ResponsePattern: Int] = [:]
     @Published var missedPatternCounts: [ResponsePattern: Int] = [:]
     @Published var showExitAlert = false
+
+    /// Ensures the completed run is written to SwiftData exactly once.
+    private var didPersistSession = false
 
     // MARK: - Derived state
 
@@ -136,7 +133,9 @@ final class PracticeViewModel: ObservableObject {
 
     // MARK: - Advancing
 
-    func advance() {
+    /// Advances to the next scenario, or finishes the run and persists it.
+    /// - Parameter context: the SwiftData context to save the completed session into.
+    func advance(persistingInto context: ModelContext) {
         haptic(.light)
         if currentIndex < scenarios.count - 1 {
             withAnimation(.easeOut(duration: 0.20)) { scenarioOpacity = 0 }
@@ -151,8 +150,23 @@ final class PracticeViewModel: ObservableObject {
                 withAnimation(.easeOut(duration: 0.45)) { self.scenarioOpacity = 1 }
             }
         } else {
+            persistSession(into: context)
             navigateToReflect = true
         }
+    }
+
+    /// Writes the finished run to SwiftData. Idempotent — safe if called more than once.
+    private func persistSession(into context: ModelContext) {
+        guard !didPersistSession else { return }
+        didPersistSession = true
+
+        let session = PracticeSession(
+            alignedCount: correctCount,
+            totalScenarios: scenarios.count,
+            finalStability: currentStability,
+            dominantPattern: dominantPattern
+        )
+        context.insert(session)
     }
 
     // MARK: - Helpers

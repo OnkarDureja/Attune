@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import SwiftData
 
 @main
 struct Attune_3App: App {
@@ -14,5 +15,6 @@ struct Attune_3App: App {
             ContentView()
                 .preferredColorScheme(.dark)
         }
+        .modelContainer(for: PracticeSession.self)
     }
 }

@@ -4,12 +4,16 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct HomeView: View {
     @StateObject private var engine = AuraEngine()
     @State private var phase1: Bool = false
     @State private var phase2: Bool = false
     @State private var phase3: Bool = false
+
+    // Live practice history — drives the progress strip.
+    @Query(sort: \PracticeSession.date, order: .reverse) private var sessions: [PracticeSession]
 
     @ScaledMetric(relativeTo: .largeTitle) private var heroFontSize: CGFloat = 34
     @ScaledMetric(relativeTo: .caption)    private var brandFontSize: CGFloat = 11
@@ -46,6 +50,7 @@ struct HomeView: View {
                             .font(.system(size: heroFontSize, weight: .light, design: .serif))
                             .foregroundColor(.white.opacity(0.90))
                             .lineSpacing(6)
+                            .fixedSize(horizontal: false, vertical: true)
 
                         Text("Emotional presence, practiced before the moment arrives.")
                             .font(.subheadline)
@@ -58,7 +63,17 @@ struct HomeView: View {
                     .opacity(phase2 ? 1 : 0)
                     .offset(y: phase2 ? 0 : 10)
                     .animation(.easeOut(duration: 0.6).delay(0.25), value: phase2)
-                    .padding(.bottom, 36)
+                    .padding(.bottom, sessions.isEmpty ? 36 : 20)
+
+                    // MARK: Progress strip (only after first completed session)
+                    if !sessions.isEmpty {
+                        SessionProgressStrip(sessions: sessions)
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 28)
+                            .opacity(phase2 ? 1 : 0)
+                            .offset(y: phase2 ? 0 : 10)
+                            .animation(.easeOut(duration: 0.6).delay(0.32), value: phase2)
+                    }
 
                     // MARK: CTA buttons — both full-width primary style
                     VStack(spacing: 12) {
@@ -216,6 +231,68 @@ struct HomeView: View {
     }
 }
 
+// MARK: - Session Progress Strip
+
+/// Compact three-metric strip (day streak · sessions · best score),
+/// shown on the home screen once the user has completed at least one run.
+struct SessionProgressStrip: View {
+    let sessions: [PracticeSession]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            metric(value: "\(sessions.currentStreak)",
+                   unit: sessions.currentStreak == 1 ? "day streak" : "day streak",
+                   systemImage: "flame")
+
+            divider
+
+            metric(value: "\(sessions.count)",
+                   unit: sessions.count == 1 ? "session" : "sessions",
+                   systemImage: "circle.grid.2x2")
+
+            divider
+
+            metric(value: "\(sessions.bestAlignmentPercent)%",
+                   unit: "best",
+                   systemImage: "sparkles")
+        }
+        .padding(.vertical, 14)
+        .padding(.horizontal, 18)
+        .background(
+            RoundedRectangle(cornerRadius: 18)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18)
+                        .strokeBorder(Color.white.opacity(0.07), lineWidth: 0.8)
+                )
+        )
+    }
+
+    private func metric(value: String, unit: String, systemImage: String) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(.white.opacity(0.40))
+                Text(value)
+                    .font(.system(size: 18, weight: .light, design: .serif))
+                    .foregroundColor(.white.opacity(0.92))
+            }
+            Text(unit.uppercased())
+                .font(.system(size: 8, weight: .semibold))
+                .tracking(1.5)
+                .foregroundColor(.white.opacity(0.30))
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.08))
+            .frame(width: 0.8, height: 28)
+    }
+}
+
 struct PrimaryButton: View {
     let title: String
     var body: some View {
@@ -241,4 +318,7 @@ struct SecondaryButton: View {
     }
 }
 
-#Preview { HomeView() }
+#Preview {
+    HomeView()
+        .modelContainer(for: PracticeSession.self, inMemory: true)
+}

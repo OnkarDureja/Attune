@@ -4,10 +4,12 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct PracticeView: View {
     @StateObject private var viewModel = PracticeViewModel()
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
 
     var body: some View {
         ZStack {
@@ -185,7 +187,7 @@ struct PracticeView: View {
 
             // Last scenario → "See Reflection", else "Next"
             let isLast = viewModel.currentIndex == viewModel.scenarios.count - 1
-            Button(action: viewModel.advance) {
+            Button(action: { viewModel.advance(persistingInto: modelContext) }) {
                 HStack(spacing: 8) {
                     Text(isLast ? "See Reflection" : "Next")
                         .font(.system(size: 15, weight: .medium))
@@ -334,4 +336,7 @@ struct AlignmentBar: View {
     }
 }
 
-#Preview { PracticeView() }
+#Preview {
+    PracticeView()
+        .modelContainer(for: PracticeSession.self, inMemory: true)
+}
